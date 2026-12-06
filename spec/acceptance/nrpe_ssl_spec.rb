@@ -2,11 +2,20 @@
 
 require 'spec_helper_acceptance'
 
-nrpe_plugindir = case fact('osfamily')
-                 when 'Debian' then '/usr/lib/nagios/plugins'
-                 when 'FreeBSD' then '/usr/local/libexec/nagios'
-                 else '/usr/lib64/nagios/plugins'
-                 end
+case fact('osfamily')
+when 'Debian'
+  nrpe_plugindir = '/usr/lib/nagios/plugins'
+  nrpe_config    = '/etc/nagios/nrpe.cfg'
+  nrpe_ssl_dir   = '/etc/nagios/nrpe-ssl'
+when 'FreeBSD'
+  nrpe_plugindir = '/usr/local/libexec/nagios'
+  nrpe_config    = '/usr/local/etc/nrpe.cfg'
+  nrpe_ssl_dir   = '/usr/local/etc/nrpe-ssl'
+else
+  nrpe_plugindir = '/usr/lib64/nagios/plugins'
+  nrpe_config    = '/etc/nagios/nrpe.cfg'
+  nrpe_ssl_dir   = '/etc/nagios/nrpe-ssl'
+end
 check_nrpe = "#{nrpe_plugindir}/check_nrpe -H 127.0.0.1 -c check_dummy -A /root/nrpe-pki/ca-cert.pem"
 client_cert_args = '-C /root/nrpe-pki/client-cert.pem -K /root/nrpe-pki/client-key.pem'
 
@@ -50,12 +59,12 @@ describe 'nrpe class with ssl' do
   describe 'Scenario: ssl_client_certs ask' do
     it_behaves_like 'an idempotent resource'
 
-    describe file('/etc/nagios/nrpe.cfg') do
-      its(:content) { is_expected.to match(%r{^ssl_cert_file=/etc/nagios/nrpe-ssl/nrpe-cert\.pem$}) }
+    describe file(nrpe_config) do
+      its(:content) { is_expected.to match(%r{^ssl_cert_file=/.+/nrpe-cert\.pem$}) }
       its(:content) { is_expected.to match(%r{^ssl_client_certs=1$}) }
     end
 
-    describe file('/etc/nagios/nrpe-ssl/nrpe-key.pem') do
+    describe file("#{nrpe_ssl_dir}/nrpe-key.pem") do
       it { is_expected.to be_mode 640 }
       it { is_expected.to be_owned_by 'root' }
     end
@@ -76,7 +85,7 @@ describe 'nrpe class with ssl' do
 
     it_behaves_like 'an idempotent resource'
 
-    describe file('/etc/nagios/nrpe.cfg') do
+    describe file(nrpe_config) do
       its(:content) { is_expected.to match(%r{^ssl_client_certs=2$}) }
     end
 
